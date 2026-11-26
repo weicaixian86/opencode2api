@@ -32,3 +32,20 @@ jobs:
 
       - name: 推送更新到你自己的 Fork 仓库
         run: git push origin main
+
+      # ================= 新增的步骤 =================
+      - name: 触发插件仓库构建
+        # 只有当推送成功（或者没有新代码需要推送时）才触发
+        if: success()
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          # 这里填入你刚刚生成并保存的 Personal Access Token
+          # 假设你在仓库的 Settings -> Secrets 里把它命名为 PLUGIN_DISPATCH_TOKEN
+          token: ${{ secrets.PLUGIN_DISPATCH_TOKEN }} 
+          
+          # 这里填入你的插件仓库的完整路径
+          repository: weicaixian86/luci-app-opencode2api 
+          
+          # 自定义事件类型，要和插件仓库的 build.yml 对应
+          event-type: upstream-updated 
+      # ============================================

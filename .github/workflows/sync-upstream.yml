@@ -2,10 +2,15 @@ name: 自动同步上游代码
 
 on:
   schedule:
-    # 每天 UTC 时间 0 点（北京时间早上 8 点）自动同步
     - cron: '0 0 * * *'
-  # 允许在 GitHub 网页上手动点击按钮触发
   workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
 
 jobs:
   sync:
@@ -14,38 +19,28 @@ jobs:
       - name: 检出代码
         uses: actions/checkout@v4
         with:
-          fetch-depth: 0 # 拉取完整历史记录，防止合并冲突
+          fetch-depth: 0
 
       - name: 配置 Git 用户信息
         run: |
           git config user.name "GitHub Action"
           git config user.email "action@github.com"
 
-      - name: 添加上游仓库地址
-        run: git remote add upstream https://github.com/jasonxu114514/opencode2api.git
+      - name: 添加上游并同步
+        run: |
+          git remote add upstream https://github.com/jasonxu114514/opencode2api.git || true
+          git fetch upstream --tags
+          git merge upstream/main --no-edit || {
+            echo "::error::合并冲突，请手动解决后重跑"; exit 1; }
 
-      - name: 获取上游最新代码
-        run: git fetch upstream
+      - name: 推送分支和 tag
+        run: |
+          git push origin main
+          git push origin --tags
 
-      - name: 合并上游代码到本地 main 分支
-        run: git merge upstream/main --no-edit
-
-      - name: 推送更新到你自己的 Fork 仓库
-        run: git push origin main
-
-      # ================= 新增的步骤 =================
       - name: 触发插件仓库构建
-        # 只有当推送成功（或者没有新代码需要推送时）才触发
-        if: success()
         uses: peter-evans/repository-dispatch@v3
         with:
-          # 这里填入你刚刚生成并保存的 Personal Access Token
-          # 假设你在仓库的 Settings -> Secrets 里把它命名为 PLUGIN_DISPATCH_TOKEN
-          token: ${{ secrets.PLUGIN_DISPATCH_TOKEN }} 
-          
-          # 这里填入你的插件仓库的完整路径
-          repository: weicaixian86/luci-app-opencode2api 
-          
-          # 自定义事件类型，要和插件仓库的 build.yml 对应
-          event-type: upstream-updated 
-      # ============================================
+          token: ${{ secrets.PLUGIN_DISPATCH_TOKEN }}
+          repository: weicaixian86/luci-app-opencode2api
+          event-type: upstream-updated

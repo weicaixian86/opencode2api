@@ -33,10 +33,8 @@ jobs:
           git merge upstream/main --no-edit || {
             echo "::error::合并冲突，请手动解决后重跑"; exit 1; }
 
-      - name: 推送分支和 tag
-        run: |
-          git push origin main
-          git push origin --tags
+      - name: 推送分支
+        run: git push origin main
 
       - name: 触发插件仓库构建
         uses: peter-evans/repository-dispatch@v3
